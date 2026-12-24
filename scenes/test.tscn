@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cie7yg8akxngm"]
+
+[ext_resource type="Script" uid="uid://dntbmtbktx4y0" path="res://scripts/test_logic.gd" id="1_errlg"]
+
+[node name="Test" type="Node" unique_id=1386906911]
+script = ExtResource("1_errlg")

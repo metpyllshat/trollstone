@@ -1,0 +1,255 @@
+[gd_scene format=3 uid="uid://b8battle1234"]
+
+[ext_resource type="Script" uid="uid://c26fqb8o6sek1" path="res://scripts/battle/battle_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" uid="uid://bwoewdkjm1u3l" path="res://scripts/battle/hero_portrait_node.gd" id="2_hero"]
+[ext_resource type="Script" uid="uid://ciawgpplrcj2t" path="res://scripts/battle/hand_view.gd" id="3_hand"]
+[ext_resource type="Script" uid="uid://c7lo43xflkvrj" path="res://scripts/battle/board_view.gd" id="4_board"]
+[ext_resource type="Script" uid="uid://hw1gr43pq75l" path="res://scripts/battle/mana_tray.gd" id="5_mana"]
+[ext_resource type="Script" uid="uid://dv4x2swrr4pwi" path="res://scripts/battle/deck_indicator.gd" id="6_deck"]
+
+[node name="Battle" type="Control" unique_id=619509978]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="ColorRect" parent="." unique_id=688723448]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.07, 0.05, 0.03, 1)
+
+[node name="BoardArea" type="Control" parent="." unique_id=1573020626]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -540.0
+offset_top = -240.0
+offset_right = 540.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="BoardBackground" type="ColorRect" parent="BoardArea" unique_id=1643616346]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.12, 0.09, 0.06, 0.6)
+
+[node name="EnemyBoard" type="Control" parent="BoardArea" unique_id=555266342]
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 220.0
+mouse_filter = 2
+script = ExtResource("4_board")
+
+[node name="BoardDivider" type="ColorRect" parent="BoardArea" unique_id=167416942]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.05
+anchor_top = 0.5
+anchor_right = 0.95
+anchor_bottom = 0.5
+offset_top = -1.0
+offset_bottom = 1.0
+mouse_filter = 2
+color = Color(0.5, 0.35, 0.15, 0.5)
+
+[node name="PlayerBoard" type="Control" parent="BoardArea" unique_id=1612122761]
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -220.0
+mouse_filter = 2
+script = ExtResource("4_board")
+
+[node name="EnemyZone" type="Control" parent="." unique_id=911470564]
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="EnemyHand" type="Control" parent="EnemyZone" unique_id=1340726895]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 4.0
+offset_right = 300.0
+offset_bottom = 80.0
+mouse_filter = 1
+script = ExtResource("3_hand")
+face_down = true
+
+[node name="EnemyHero" type="Control" parent="EnemyZone" unique_id=1461505122]
+custom_minimum_size = Vector2(170, 170)
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -85.0
+offset_top = 60.0
+offset_right = 85.0
+offset_bottom = 230.0
+script = ExtResource("2_hero")
+
+[node name="EnemyHeroPower" type="Control" parent="EnemyZone" unique_id=1985604563]
+custom_minimum_size = Vector2(86, 86)
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 100.0
+offset_top = 102.0
+offset_right = 186.0
+offset_bottom = 188.0
+
+[node name="EnemyDeck" type="Control" parent="EnemyZone" unique_id=1659008615]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -80.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 92.0
+script = ExtResource("6_deck")
+
+[node name="PlayerZone" type="Control" parent="." unique_id=1462828740]
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -300.0
+mouse_filter = 2
+
+[node name="PlayerHand" type="Control" parent="PlayerZone" unique_id=1289451605]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -460.0
+offset_top = 8.0
+offset_right = 460.0
+offset_bottom = 220.0
+mouse_filter = 1
+script = ExtResource("3_hand")
+
+[node name="PlayerHero" type="Control" parent="PlayerZone" unique_id=1792240326]
+custom_minimum_size = Vector2(170, 170)
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -85.0
+offset_top = -180.0
+offset_right = 85.0
+offset_bottom = -10.0
+script = ExtResource("2_hero")
+
+[node name="PlayerHeroPower" type="Control" parent="PlayerZone" unique_id=670725739]
+custom_minimum_size = Vector2(86, 86)
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 100.0
+offset_top = -135.0
+offset_right = 186.0
+offset_bottom = -49.0
+
+[node name="PlayerDeck" type="Control" parent="PlayerZone" unique_id=1733425502]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -80.0
+offset_top = -180.0
+offset_right = -16.0
+offset_bottom = -104.0
+script = ExtResource("6_deck")
+
+[node name="PlayerManaTray" type="Control" parent="PlayerZone" unique_id=959813863]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -310.0
+offset_top = -50.0
+offset_right = -16.0
+offset_bottom = -16.0
+script = ExtResource("5_mana")
+
+[node name="EndTurnButton" type="Button" parent="." unique_id=1789735096]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -36.0
+offset_right = -16.0
+offset_bottom = 36.0
+text = "Конец хода"
+
+[node name="BattleHUD" type="Control" parent="." unique_id=1560783623]
+layout_mode = 1
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 360.0
+offset_bottom = 200.0
+mouse_filter = 2
+
+[node name="TurnLabel" type="Label" parent="BattleHUD" unique_id=120050723]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_bottom = 24.0
+theme_override_font_sizes/font_size = 16
+text = "Ход 0"
+
+[node name="PhaseLabel" type="Label" parent="BattleHUD" unique_id=815613923]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 28.0
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 12
+text = "Фаза:"
+
+[node name="HintLabel" type="Label" parent="BattleHUD" unique_id=1929975529]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 60.0
+offset_bottom = 100.0
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 2
+
+[node name="BattleLog" type="RichTextLabel" parent="." unique_id=333489431]
+layout_mode = 1
+anchors_preset = -1
+offset_left = 16.0
+offset_top = 220.0
+offset_right = 360.0
+offset_bottom = 700.0
+mouse_filter = 2
+bbcode_enabled = true
+scroll_following = true

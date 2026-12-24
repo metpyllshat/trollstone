@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://5idyyd6qocbt"]
+
+[ext_resource type="Script" uid="uid://cvpp36e1qfrxx" path="res://scripts/deck_card_item.gd" id="1_5dmef"]
+
+[node name="DeckCardItem" type="PanelContainer" unique_id=1975967244]
+custom_minimum_size = Vector2(340, 50)
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_5dmef")

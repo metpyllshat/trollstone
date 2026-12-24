@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://dyxcra4w6jgmh"]
+
+[ext_resource type="Script" uid="uid://dqche67j6sncs" path="res://scripts/hero_card.gd" id="1_1356w"]
+
+[node name="HeroCard" type="Button" unique_id=1103533800]
+custom_minimum_size = Vector2(280, 380)
+offset_right = 8.0
+offset_bottom = 8.0
+script = ExtResource("1_1356w")

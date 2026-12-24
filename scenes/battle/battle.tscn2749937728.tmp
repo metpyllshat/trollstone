@@ -1,0 +1,146 @@
+[gd_scene format=3 uid="uid://b8battle1234"]
+
+[ext_resource type="Script" uid="uid://c26fqb8o6sek1" path="res://scripts/battle/battle_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" uid="uid://bwoewdkjm1u3l" path="res://scripts/battle/hero_portrait_node.gd" id="2_hero"]
+[ext_resource type="Script" uid="uid://cmyj7pun7f4am" path="res://scripts/battle/zone_placeholder.gd" id="3_zone"]
+
+[node name="Battle" type="Control" unique_id=357955520]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1406157097]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.1, 1)
+
+[node name="Board" type="Control" parent="." unique_id=677298150]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EnemySide" type="VBoxContainer" parent="Board" unique_id=736800336]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 360.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="EnemyHero" type="Control" parent="Board/EnemySide" unique_id=1488993331]
+custom_minimum_size = Vector2(180, 220)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_hero")
+
+[node name="EnemyHand" type="Control" parent="Board/EnemySide" unique_id=1155273714]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_zone")
+
+[node name="EnemyBoard" type="HBoxContainer" parent="Board/EnemySide" unique_id=134545119]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="PlayerSide" type="VBoxContainer" parent="Board" unique_id=1475293849]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -360.0
+offset_right = -20.0
+offset_bottom = -20.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PlayerBoard" type="HBoxContainer" parent="Board/PlayerSide" unique_id=1924665069]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="PlayerHand" type="Control" parent="Board/PlayerSide" unique_id=1998255473]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_zone")
+
+[node name="PlayerHero" type="Control" parent="Board/PlayerSide" unique_id=1569328939]
+custom_minimum_size = Vector2(180, 220)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_hero")
+
+[node name="EndTurnButton" type="Button" parent="Board" unique_id=475736718]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -32.0
+offset_right = -20.0
+offset_bottom = 32.0
+text = "Конец хода"
+
+[node name="BattleHUD" type="Control" parent="." unique_id=1717381004]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="TurnLabel" type="Label" parent="BattleHUD" unique_id=587744816]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_bottom = 24.0
+theme_override_font_sizes/font_size = 16
+text = "Ход 0"
+horizontal_alignment = 2
+
+[node name="PhaseLabel" type="Label" parent="BattleHUD" unique_id=932665149]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 28.0
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 12
+text = "Фаза:"
+horizontal_alignment = 2
+
+[node name="BattleLog" type="RichTextLabel" parent="." unique_id=445060900]
+layout_mode = 1
+anchors_preset = -1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 340.0
+offset_bottom = 420.0
+mouse_filter = 2
+bbcode_enabled = true
+scroll_following = true

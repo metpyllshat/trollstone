@@ -1,0 +1,159 @@
+[gd_scene format=3 uid="uid://b8battle1234"]
+
+[ext_resource type="Script" uid="uid://c26fqb8o6sek1" path="res://scripts/battle/battle_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" uid="uid://bwoewdkjm1u3l" path="res://scripts/battle/hero_portrait_node.gd" id="2_hero"]
+[ext_resource type="Script" uid="uid://ciawgpplrcj2t" path="res://scripts/battle/hand_view.gd" id="3_hand"]
+[ext_resource type="Script" uid="uid://c7lo43xflkvrj" path="res://scripts/battle/board_view.gd" id="4_board"]
+
+[node name="Battle" type="Control" unique_id=873139359]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1778797996]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.05, 0.1, 1)
+
+[node name="Board" type="Control" parent="." unique_id=414305440]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EnemySide" type="VBoxContainer" parent="Board" unique_id=1535767179]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_left = 380.0
+offset_top = 20.0
+offset_right = -260.0
+offset_bottom = 460.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="EnemyHero" type="Control" parent="Board/EnemySide" unique_id=605324805]
+custom_minimum_size = Vector2(180, 220)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_hero")
+
+[node name="EnemyHand" type="Control" parent="Board/EnemySide" unique_id=845089781]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_hand")
+face_down = true
+
+[node name="EnemyBoard" type="Control" parent="Board/EnemySide" unique_id=1403861449]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("4_board")
+
+[node name="PlayerSide" type="VBoxContainer" parent="Board" unique_id=325397962]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 380.0
+offset_top = -460.0
+offset_right = -260.0
+offset_bottom = -20.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PlayerBoard" type="Control" parent="Board/PlayerSide" unique_id=523137515]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("4_board")
+
+[node name="PlayerHand" type="Control" parent="Board/PlayerSide" unique_id=1369480367]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_hand")
+
+[node name="PlayerHero" type="Control" parent="Board/PlayerSide" unique_id=428680894]
+custom_minimum_size = Vector2(180, 220)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_hero")
+
+[node name="EndTurnButton" type="Button" parent="Board" unique_id=513926313]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -32.0
+offset_right = -20.0
+offset_bottom = 32.0
+text = "Конец хода"
+
+[node name="BattleHUD" type="Control" parent="." unique_id=2110121050]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 200.0
+mouse_filter = 2
+
+[node name="TurnLabel" type="Label" parent="BattleHUD" unique_id=225053662]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_bottom = 24.0
+theme_override_font_sizes/font_size = 16
+text = "Ход 0"
+horizontal_alignment = 2
+
+[node name="PhaseLabel" type="Label" parent="BattleHUD" unique_id=1790450778]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 28.0
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 12
+text = "Фаза:"
+horizontal_alignment = 2
+
+[node name="HintLabel" type="Label" parent="BattleHUD" unique_id=302235981]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_top = 60.0
+offset_bottom = 100.0
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+autowrap_mode = 2
+
+[node name="BattleLog" type="RichTextLabel" parent="." unique_id=1413423316]
+layout_mode = 1
+anchors_preset = -1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 340.0
+offset_bottom = 600.0
+mouse_filter = 2
+bbcode_enabled = true
+scroll_following = true
