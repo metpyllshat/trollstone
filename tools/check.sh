@@ -4,9 +4,11 @@
 # Две проверки из AGENTS.md: редакторный импорт и логические тесты.
 #
 # Использование:
-#   tools/check.sh            # обе проверки
+#   tools/check.sh            # все проверки
 #   tools/check.sh import     # только импорт (сцены, шейдеры, ресурсы)
 #   tools/check.sh logic      # только логические тесты
+#   tools/check.sh ui         # UI-тесты боя (сцены, клики, ввод)
+#   tools/check.sh fx         # проверка анимаций, снарядов и попапов
 #
 # Движок берётся по порядку:
 #   1. $GODOT_BIN
@@ -55,6 +57,10 @@ resolve_engine() {
 check_import() {
 	local log="$LOG_DIR/import.log"
 	log "Проверка импорта: сцены, шейдеры, ресурсы..."
+	# Первый проход прогревает кэш классов: на холодном .godot Godot 4.8
+	# иногда ругается на циклические автолоады (CardDB/GameData). Второй
+	# проход — авторитетный, по нему и судим.
+	"$BIN" --headless --editor --path "$ROOT" --quit > "$LOG_DIR/import-warm.log" 2>&1
 	"$BIN" --headless --editor --path "$ROOT" --quit > "$log" 2>&1
 	local code=$?
 	local problems
@@ -81,6 +87,37 @@ check_logic() {
 	grep -E "CARD REGISTRY|MATCHES|CARD SCENARIOS|LOGIC TESTS PASSED" "$log"
 }
 
+check_fx() {
+	local log="$LOG_DIR/fx.log"
+	log "Анимации боя: scenes/test_battle_fx.tscn ..."
+	"$BIN" --headless --path "$ROOT" --scene res://scenes/test_battle_fx.tscn > "$log" 2>&1
+	local code=$?
+	if [ $code -ne 0 ] || ! grep -q "BATTLE FX" "$log"; then
+		fail "анимации боя: код $code"
+		grep -nE "ERROR: |SCRIPT ERROR" "$log" | head -40
+		return 1
+	fi
+	if grep -qE "ERROR: " "$log"; then
+		fail "анимации боя: ошибки в рантайме"
+		grep -E "ERROR: " "$log" | head -20
+		return 1
+	fi
+	grep -E "BATTLE FX" "$log"
+}
+
+check_ui() {
+	local log="$LOG_DIR/ui.log"
+	log "UI-тесты боя: scenes/test_battle.tscn ..."
+	"$BIN" --headless --path "$ROOT" --scene res://scenes/test_battle.tscn > "$log" 2>&1
+	local code=$?
+	if [ $code -ne 0 ] || ! grep -q "BATTLE INPUT" "$log"; then
+		fail "UI-тесты боя: код $code"
+		grep -nE "ERROR|SCRIPT ERROR|at: push_error" "$log" | head -40
+		return 1
+	fi
+	grep -E "BATTLE INPUT" "$log"
+}
+
 [ -d "$ROOT/.git" ] || { fail "запускать из репозитория проекта"; exit 1; }
 mkdir -p "$LOG_DIR"
 resolve_engine || exit 2
@@ -90,8 +127,10 @@ status=0
 case "$MODE" in
 	import) check_import || status=1 ;;
 	logic)  check_logic  || status=1 ;;
-	all)    check_import || status=1; check_logic || status=1 ;;
-	*) fail "неизвестный режим: $MODE (import|logic|all)"; exit 1 ;;
+	ui)     check_ui     || status=1 ;;
+	fx)     check_fx     || status=1 ;;
+	all)    check_import || status=1; check_logic || status=1; check_ui || status=1; check_fx || status=1 ;;
+	*) fail "неизвестный режим: $MODE (import|logic|ui|fx|all)"; exit 1 ;;
 esac
 
 if [ $status -eq 0 ]; then

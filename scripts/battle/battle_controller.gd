@@ -20,6 +20,7 @@ var turn_manager: TurnManager
 var effect_queue: EffectQueue
 var animator: BattleAnimator
 var hover_preview: CardHoverPreview
+var enemy_card_popup: EnemyCardPopup
 var targeting_arrow: TargetingArrow
 var _choices: BattleChoices
 var _turn: Label
@@ -40,6 +41,7 @@ var _impact_delay := 0.
 var _spell_index := 0
 var _bot_running := false
 var _finished := false
+var _power_shown := false
 
 func _ready() -> void:
 	_network = GameData.game_mode == "network"
@@ -82,6 +84,9 @@ func _hero(id: String) -> Dictionary:
 func _build_overlay() -> void:
 	animator = BattleAnimator.new()
 	add_child(animator)
+	animator.flash_requested.connect(func(): table.flash())
+	enemy_card_popup = EnemyCardPopup.new()
+	add_child(enemy_card_popup)
 	hover_preview = CardHoverPreview.new()
 	add_child(hover_preview)
 	targeting_arrow = TargetingArrow.new()
@@ -322,6 +327,7 @@ func _apply(actor: String, action: Dictionary) -> bool:
 	animator.begin_action()
 	_impact_delay = 0.
 	_spell_index = 0
+	_power_shown = false
 	var error := BattleCommands.apply(state, effect_queue, turn_manager, actor, action)
 	if not error.is_empty():
 		if actor == _local.player_id: _notify(error)
@@ -360,9 +366,7 @@ func _refresh_all_ui() -> void:
 	$PlayerManaTray.update_mana(_local)
 	$EnemyManaTray.update_mana(_enemy)
 	_turn.text = "Ход   %d" % state.turn_number if state.turn_number > 0 else "Раздача"
-	end_turn_button.disabled = not my_turn
-	end_turn_button.text = "Конец хода" if my_turn else ("Финал" if state.is_game_over() else "Чужой ход")
-	_turn_glow.visible = my_turn
+	_update_end_turn()
 	table.set_terrain(state.board_theme)
 	if state.current_phase == GameState.Phase.MAIN:
 		if not state.discover_options.is_empty() and state.get_active_player() == _local:
@@ -374,6 +378,45 @@ func _refresh_all_ui() -> void:
 		elif _choices:
 			_choices.queue_free()
 			_choices = null
+
+## Три состояния кнопки хода:
+## 1) твой ход — обычная; 2) твой ход и делать нечего — зелёная подсказка;
+## 3) ход соперника — серая и некликабельная.
+func _update_end_turn() -> void:
+	if state.is_game_over():
+		end_turn_button.disabled = true
+		end_turn_button.text = "Финал"
+		BattleArt.set_button_tint(end_turn_button, Color(.92,.88,.86))
+		_turn_glow.visible = false
+		return
+	if state.current_phase == GameState.Phase.MULLIGAN:
+		end_turn_button.disabled = true
+		end_turn_button.text = "Раздача"
+		BattleArt.set_button_tint(end_turn_button, Color(.92,.88,.86))
+		_turn_glow.visible = false
+		return
+	if not state.can_act(_local):
+		end_turn_button.disabled = true
+		end_turn_button.text = "Ход противника"
+		BattleArt.set_button_tint(end_turn_button, Color(.80,.76,.74))
+		_turn_glow.visible = false
+		return
+	end_turn_button.disabled = false
+	end_turn_button.text = "Закончить ход"
+	var idle := not _has_available_action()
+	BattleArt.set_button_tint(end_turn_button, Color("7ce85a") if idle else Color.WHITE)
+	_turn_glow.visible = true
+	_turn_glow.modulate = Color("9dff6b99") if idle else Color("deff6399")
+
+## Есть ли хоть одно доступное действие: карта, которую можно разыграть,
+## или существо, которое может атаковать.
+func _has_available_action() -> bool:
+	if state.current_phase != GameState.Phase.MAIN: return false
+	for card in _local.hand:
+		if PlaySystem.play_error(state, _local, card).is_empty(): return true
+	for m in _local.board:
+		if not CombatSystem.legal_targets(state, m).is_empty(): return true
+	return false
 
 func _record(line: String) -> void:
 	_history.append_text(line + "\n")
@@ -462,7 +505,11 @@ func _on_discard(pid: String, card: CardInstance, reason: String) -> void:
 	_record("%s · %s" % [_owner(pid),what + " «" + card.data.card_name + "»" if pid == _local.player_id else "потеря карты"])
 	var hand := player_hand_view if pid == _local.player_id else enemy_hand_view
 	var node: Control = hand.nodes.get(card.instance_id)
-	animator.burst(_center(node) if node else _center(hand), Color("ff7937"), 78., 15, _impact_delay)
+	if reason in ["expired","hand_full"] and pid == _local.player_id:
+		# Перебор руки: карта вспыхивает справа внизу, пепел улетает вверх.
+		animator.burn(card, _impact_delay + .10)
+	else:
+		animator.burst(_center(node) if node else _center(hand), Color("ff7937"), 78., 15, _impact_delay)
 
 func _on_played(pid: String, card: CardInstance, target) -> void:
 	var hidden: bool = pid != _local.player_id and card.data is SpellCardData and card.data.is_secret
@@ -478,7 +525,10 @@ func _on_played(pid: String, card: CardInstance, target) -> void:
 	if card is WeaponInstance or card is HeroCardInstance: dest = _point(state.get_player(pid).hero)
 	animator.play(card, _center(hand) if hand else _center(view),dest,hidden)
 	_impact_delay = .23
-	if pid == _enemy.player_id: _notify("Соперник разыграл " + title, 1.1)
+	if pid == _enemy.player_id:
+		_notify("Соперник разыграл " + title, 1.1)
+		# Крупная копия карты по центру экрана. Не модалка, показ идёт очередью.
+		enemy_card_popup.enqueue(card, hidden)
 
 func _on_spell(pid: String, card: CardInstance, target) -> void:
 	var secret: bool = card.data.is_secret
@@ -491,46 +541,73 @@ func _on_spell(pid: String, card: CardInstance, target) -> void:
 		var title := "Секрет" if secret and pid == _enemy.player_id else card.data.card_name
 		_record("  ↳ " + title)
 		animator.after(_impact_delay, _notify.bind(title, .58))
-	if target: animator.bolt(source, dest, color, maxf(0.,_impact_delay-.20))
-	animator.burst(dest, color, 94. if target or secret else 196., 23, _impact_delay)
+	if target:
+		# Снаряд от источника к цели; число урона появится в момент прилёта.
+		_impact_delay += animator.shoot(source, dest, color, 0., {"size": 54.})
+		animator.burst(dest, color, 94., 23, _impact_delay)
+	else:
+		# Массовое заклинание: снаряды к каждой цели запускает _on_damage.
+		animator.burst(dest, color, 196. if not secret else 94., 23, _impact_delay)
 
 func _on_power(pid: String, target) -> void:
 	var hero := state.get_player(pid).hero
+	var power := hero.hero_power_data
 	var origin := _center(player_power_node if pid == _local.player_id else enemy_power_node)
-	var tint := hero.hero_power_data.color.lightened(.35)
-	_record("%s · %s" % [_owner(pid), hero.hero_power_data.power_name])
-	animator.burst(origin, tint,80.,12)
-	if target: animator.bolt(origin,_point(target),tint)
-	_impact_delay = .19
+	var tint := power.color.lightened(.35)
+	var dest := _point(target) if target else _point(state.get_player(pid).hero)
+	_record("%s · %s" % [_owner(pid), power.power_name])
+	match String(power.id):
+		"pablo_power":
+			# «Фотосинтез»: зелёное лечение, частицы-листья и мягкое свечение цели.
+			_power_shown = true
+			animator.ring(origin, Color("7cf05a"), 170., .6)
+			_impact_delay = animator.photosynthesis(dest)
+		"timoha_power":
+			# «Заикание»: слоги оскорбления летят во врага по очереди,
+			# каждый — отдельным снарядом с небольшой задержкой.
+			_power_shown = true
+			var aimed := dest if target else _point(_enemy.hero)
+			animator.burst(origin, tint, 72., 10)
+			_impact_delay = animator.stutter(origin, aimed)
+		_:
+			animator.burst(origin, tint, 80., 12)
+			_impact_delay = animator.shoot(origin, dest, tint, 0., {"size": 50.}) if target else .19
 
 func _on_attack(attacker, defender) -> void:
 	_record("%s → %s" % [_name_of(attacker), _name_of(defender)])
-	animator.attack_lunge(_node(attacker), _point(defender))
-	_impact_delay = .20
+	_impact_delay = animator.attack_lunge(_node(attacker), _point(defender))
 
 func _on_damage(source, target, amount: int) -> void:
 	_record("  −%d  %s" % [amount,_name_of(target)])
 	var pos := _point(target)
-	var hit := animator.impact(pos, amount, false, _impact_delay)
-	if source is CardInstance and source.data is SpellCardData and not source.data.requires_target:
-		var tint: Color = BattleAnimator.SCHOOL.get(source.data.spell_school,BattleAnimator.GOLD)
-		animator.bolt(Vector2(944,540),pos,tint,maxf(0.,hit-.20),source.data.spell_school == "Dark Triad")
+	var hit := animator.impact(pos, amount, false, _impact_delay, _shot_origin(source, pos))
 	if amount >= 6: animator.after(hit,table.flash)
+
+## Откуда летит снаряд. У заклинаний с целью он уже запущен в _on_spell,
+## у массовых — стартует из центра стола, у существ и героев — от них самих.
+func _shot_origin(source, target_point: Vector2) -> Vector2:
+	if _power_shown: return Vector2.INF
+	if source is CardInstance:
+		if source.data is SpellCardData:
+			return Vector2(944,540) if not source.data.requires_target else Vector2.INF
+	if source == null: return Vector2.INF
+	var point := _point(source)
+	return point if point.distance_to(target_point) > 90. else Vector2.INF
 
 func _on_heal(source, target, amount: int) -> void:
 	if amount <= 0: return
 	_record("  +%d  %s" % [amount,_name_of(target)])
-	var hit := animator.impact(_point(target),amount,true,_impact_delay)
-	if source and source != target: animator.bolt(_point(source),_point(target),BattleAnimator.TEAL,maxf(0.,hit-.2))
+	var pos := _point(target)
+	var origin := Vector2.INF if source == null or source == target else _shot_origin(source, pos)
+	animator.impact(pos,amount,true,_impact_delay,origin)
 
 func _on_summon(pid: String, m: MinionInstance, _idx: int) -> void:
 	_record("%s · призыв «%s»" % [_owner(pid),m.data.card_name])
 	# Ряд обновится в конце команды. Секрет с призывом может сработать
 	# раньше, чем придут все сигналы об остальных одновременных смертях.
-	animator.after(_impact_delay, func():
-		if state.in_play(m):
-			animator.burst(_point(m),BattleArt.RARITY[m.data.rarity],104.,17)
-	)
+	# Карта выезжает снизу по центру со свечением по редкости; легендарные
+	# получают отдельную анимацию с золотой вспышкой и лучами.
+	animator.summon(m, _point(m), _impact_delay)
 
 func _on_death(pid: String, m: MinionInstance) -> void:
 	_record("  Погибает «%s»" % m.data.card_name)

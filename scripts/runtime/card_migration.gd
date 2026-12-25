@@ -23,6 +23,7 @@ static func _fill_base(c: CardData, d: Dictionary) -> void:
 	c.traits = d.get("traits", [])
 	c.requirement = StringName(d.get("requirement", ""))
 	c.rarity = _parse_rarity(String(d.get("rarity", "common")))
+	c.legendary = bool(d.get("legendary", false)) or c.rarity == CardData.Rarity.LEGENDARY
 
 static func _parse_rarity(s: String) -> CardData.Rarity:
 	match s.to_lower():
