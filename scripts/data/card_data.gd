@@ -19,6 +19,9 @@ enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 @export_group("Visuals")
 @export var portrait_path: String = ""
 @export var tint: Color = Color.WHITE
+## Явный флаг легендарности. Включает отдельную анимацию призыва.
+## Даже если флаг не выставлен, редкость LEGENDARY считается легендарной.
+@export var legendary: bool = false
 
 @export_group("Effects")
 ## Эффекты, срабатывающие при розыгрыше карты (Боевой клич / тело заклинания)
@@ -40,3 +43,4 @@ func is_minion() -> bool:    return card_type == CardType.MINION
 func is_spell() -> bool:     return card_type == CardType.SPELL
 func is_weapon() -> bool:    return card_type == CardType.WEAPON
 func is_hero_card() -> bool: return card_type == CardType.HERO_CARD
+func is_legendary() -> bool: return legendary or rarity == Rarity.LEGENDARY

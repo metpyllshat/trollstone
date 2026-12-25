@@ -88,6 +88,7 @@ static func button(node: Button, fs: int, main := false) -> void:
 			var box := StyleBoxTexture.new()
 			box.texture = tex
 			box.modulate_color = Color("b69376") if key == "pressed" else (Color(1.28,1.22,1.12) if key == "hover" else Color.WHITE)
+			box.set_meta("base_tint", box.modulate_color)
 			node.add_theme_stylebox_override(key, box)
 	node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	node.add_theme_font_size_override("font_size", fs)
@@ -97,6 +98,16 @@ static func button(node: Button, fs: int, main := false) -> void:
 	node.add_theme_color_override("font_outline_color", Color("2a1512"))
 	node.add_theme_constant_override("outline_size", 5)
 	node.focus_mode = Control.FOCUS_NONE
+
+## Подкрашивает кнопку (например, зелёная подсказка «Закончить ход»),
+## сохраняя разные оттенки normal/hover/pressed.
+static func set_button_tint(node: Button, tint: Color) -> void:
+	for key in ["normal", "hover", "pressed", "disabled"]:
+		var box := node.get_theme_stylebox(key)
+		if box is StyleBoxTexture:
+			var tex_box := box as StyleBoxTexture
+			var base: Color = tex_box.get_meta("base_tint", tex_box.modulate_color)
+			tex_box.modulate_color = Color(base.r*tint.r, base.g*tint.g, base.b*tint.b, base.a)
 
 static func describe(card: CardInstance) -> Dictionary:
 	var data := card.data
