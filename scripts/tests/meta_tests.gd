@@ -16,6 +16,7 @@ func _ready() -> void:
 	_test_mute()
 	_test_profile()
 	_test_scenes()
+	_test_screens_build()
 	for error in errors: push_error(error)
 	print("META TESTS | %d проверок, ошибок %d" % [checks, errors.size()])
 	if errors.is_empty():
@@ -174,3 +175,27 @@ func _test_scenes() -> void:
 	_check(NetworkManager.has_method("set_ready") and NetworkManager.has_method("can_start")
 		and NetworkManager.has_method("start_match"), "Сетевой слой умеет готовность и старт")
 	_check(NetworkManager.has_method("nickname_for"), "Сетевой слой отдаёт ники игроков")
+
+# ---------------------------------------------------------------------------
+# 7. Экраны действительно собираются (профиль, лобби, меню)
+# ---------------------------------------------------------------------------
+func _test_screens_build() -> void:
+	for path in ["res://scenes/profile.tscn", "res://scenes/multiplayer_lobby.tscn",
+			"res://scenes/main_menu.tscn"]:
+		var packed: PackedScene = load(path)
+		if packed == null:
+			_check(false, "Сцена не загрузилась: %s" % path)
+			continue
+		var screen := packed.instantiate()
+		add_child(screen)
+		_check(screen.is_inside_tree(), "Экран собирается без ошибок: %s" % path)
+		if path.ends_with("profile.tscn"):
+			_check(screen.get("summary_label") != null and screen.get("nickname_input") != null,
+				"Экран профиля строит ник и сводку")
+		if path.ends_with("multiplayer_lobby.tscn"):
+			_check(screen.get("host_row") != null and screen.get("start_button") != null,
+				"Лобби строит список игроков и кнопку старта")
+			_check(screen.get("start_button").disabled, "«Начать игру» недоступна без второго игрока")
+		if path.ends_with("main_menu.tscn"):
+			_check(screen.get("profile_badge") != null, "В меню есть бейдж игрока")
+		screen.queue_free()
