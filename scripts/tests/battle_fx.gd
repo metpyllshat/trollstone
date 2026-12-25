@@ -80,6 +80,8 @@ func _run() -> void:
 	_check(battle.animator.dim_alpha() > .10, "Легендарный призыв длится дольше обычного")
 	await _wait(1.70)
 	_check(battle.animator.dim_alpha() < .06, "Легендарный призыв завершается")
+	_check(battle.animator.slam_count >= 1, "Легендарный удар: волна, пыль и тряска")
+	_check(BattleAnimator.SUMMON_SCALE_END <= .32, "Карта призыва размером с карту в руке")
 
 	# --- 1.1 Снаряды урона и лечения ------------------------------------
 	battle.animator.begin_action()
@@ -114,6 +116,10 @@ func _run() -> void:
 	battle._on_played(q.player_id, enemy_card, null)
 	await _wait(.12)
 	_check(battle.enemy_card_popup.is_showing(), "Попап карты врага показан")
+	var popup_size := battle.enemy_card_popup.card_size()
+	var popup_center := battle.enemy_card_popup.card_center()
+	_check(popup_size.x <= 260. and popup_size.y <= 330., "Попап размером с карту, а не на пол-экрана")
+	_check(popup_center.x > 1500., "Попап у правого края, поле не перекрывает")
 	battle._on_played(q.player_id, enemy_card, null)
 	_check(battle.enemy_card_popup.queued() >= 1, "Второй попап встал в очередь")
 

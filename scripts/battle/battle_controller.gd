@@ -42,6 +42,7 @@ var _spell_index := 0
 var _bot_running := false
 var _finished := false
 var _power_shown := false
+var _shake_tween: Tween
 
 func _ready() -> void:
 	_network = GameData.game_mode == "network"
@@ -85,6 +86,7 @@ func _build_overlay() -> void:
 	animator = BattleAnimator.new()
 	add_child(animator)
 	animator.flash_requested.connect(func(): table.flash())
+	animator.slam.connect(_shake)
 	enemy_card_popup = EnemyCardPopup.new()
 	add_child(enemy_card_popup)
 	hover_preview = CardHoverPreview.new()
@@ -407,6 +409,18 @@ func _update_end_turn() -> void:
 	BattleArt.set_button_tint(end_turn_button, Color("7ce85a") if idle else Color.WHITE)
 	_turn_glow.visible = true
 	_turn_glow.modulate = Color("9dff6b99") if idle else Color("deff6399")
+
+## Короткая тряска экрана в момент удара легендарной карты о стол.
+func _shake(strength := 10., time := .30) -> void:
+	if _shake_tween and _shake_tween.is_valid(): _shake_tween.kill()
+	var home := position
+	var steps := 7
+	_shake_tween = create_tween()
+	for i in range(steps):
+		var falloff := 1. - float(i) / float(steps)
+		var offset := Vector2(randf_range(-1., 1.), randf_range(-1., 1.)) * strength * falloff
+		_shake_tween.tween_property(self, "position", home + offset, time / float(steps + 1))
+	_shake_tween.tween_property(self, "position", home, time / float(steps + 1))
 
 ## Есть ли хоть одно доступное действие: карта, которую можно разыграть,
 ## или существо, которое может атаковать.

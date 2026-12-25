@@ -5,7 +5,10 @@
 class_name EnemyCardPopup
 extends Control
 
-const CARD_SCALE := .82
+# Карта соперника показывается размером с настоящую карту и у правого края,
+# чтобы не перекрывать поле боя (как в Hearthstone).
+const CARD_SCALE := .40
+const CENTER := Vector2(1792, 505)
 const HOLD := 1.85      # сколько карта висит на экране
 const FADE_IN := .22
 const FADE_OUT := .32
@@ -15,6 +18,7 @@ var _preview: CardPreview
 var _back: TextureRect
 var _caption: Label
 var _holder: Control
+var _shadow: TextureRect
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -25,14 +29,17 @@ func _ready() -> void:
 	_holder.size = size
 	_holder.modulate.a = 0.
 	add_child(_holder)
+	_shadow = BattleArt.picture(_holder, BattleArt.ui("glow"), Rect2(CENTER - Vector2(150, 190), Vector2(300, 380)))
+	_shadow.modulate = Color(.03,.02,.05,.75)
+	_shadow.z_index = -1
 	_preview = CardPreview.new()
 	_preview.scale = Vector2.ONE * CARD_SCALE
 	_preview.pivot_offset = CardPreview.BASE_SIZE * .5
-	_preview.position = Vector2(960, 512) - CardPreview.BASE_SIZE * .5
+	_preview.position = CENTER - CardPreview.BASE_SIZE * .5
 	_holder.add_child(_preview)
-	_back = BattleArt.picture(_holder, BattleArt.ui("card_back"), Rect2(Vector2(960,512) - Vector2(146,208)*CARD_SCALE*1.35, Vector2(146,208)*CARD_SCALE*2.7))
+	_back = BattleArt.picture(_holder, BattleArt.ui("card_back"), Rect2(CENTER - card_size()*.5, card_size()))
 	_back.visible = false
-	_caption = BattleArt.label(_holder, "Соперник разыгрывает", Rect2(560, 96, 800, 52), 34, Color("ffd9a0"), 7)
+	_caption = BattleArt.label(_holder, "Соперник разыгрывает", Rect2(CENTER.x - 200, CENTER.y - 190, 400, 44), 27, Color("ffd9a0"), 6)
 	_holder.visible = false
 
 ## Ставит карту в очередь показа. Данные фиксируются в момент розыгрыша,
@@ -52,6 +59,13 @@ func queued() -> int:
 func is_showing() -> bool:
 	return _busy
 
+## Размер и центр карты в пикселях экрана — для автотестов раскладки.
+func card_size() -> Vector2:
+	return CardPreview.BASE_SIZE * CARD_SCALE
+
+func card_center() -> Vector2:
+	return CENTER
+
 func _next() -> void:
 	if _queue.is_empty():
 		_busy = false
@@ -70,7 +84,7 @@ func _next() -> void:
 		_preview.set_card(item.card)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_holder, "modulate:a", 1., FADE_IN)
-	var rest := Vector2(960, 512).y - CardPreview.BASE_SIZE.y * .5
+	var rest := CENTER.y - CardPreview.BASE_SIZE.y * .5
 	tw.tween_property(_preview, "position:y", rest, FADE_IN + .10).from(rest + 26.)
 	tw.tween_property(_preview, "scale", Vector2.ONE * CARD_SCALE, FADE_IN + .12).from(Vector2.ONE * CARD_SCALE * .92)
 	await get_tree().create_timer(FADE_IN + HOLD).timeout

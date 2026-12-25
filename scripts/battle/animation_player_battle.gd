@@ -25,7 +25,11 @@ const STUTTER_PHRASE := "ты с-с-слабак"
 const SUMMON_RISE := .55
 const SUMMON_HOLD := .45
 const SUMMON_SETTLE := .45
+# Карта при призыве должна быть размером с карту в руке, а не на пол-экрана.
+const SUMMON_SCALE := .26
+const SUMMON_SCALE_END := .30
 const LEGENDARY_TOTAL := 2.70
+const LEGENDARY_SLAM := 1.55
 const BURN_SPOT := Vector2(1648, 872)
 
 var _timer := 0.
@@ -312,19 +316,20 @@ func summon(card: CardInstance, dest: Vector2, delay := 0.) -> float:
 	after(delay + (SUMMON_RISE + SUMMON_HOLD + SUMMON_SETTLE)*.62, _set_dim.bind(0., .55))
 	var ghost := _card_ghost(card)
 	if ghost == null: return delay
-	var start := Vector2(944, 1190)
+	var start := Vector2(944, 1160)
 	ghost.modulate.a = 0.
-	ghost.scale = Vector2.ONE * .34
+	ghost.scale = Vector2.ONE * SUMMON_SCALE
 	ghost.position = start - ghost.size*.5
 	ghost.z_index = 20
 	var tw := ghost.create_tween().set_parallel(true)
 	tw.tween_property(ghost, "modulate:a", 1., .18)
-	tw.tween_property(ghost, "rotation", .04, SUMMON_RISE).from(-.22)
+	tw.tween_property(ghost, "rotation", .03, SUMMON_RISE).from(-.16)
 	tw.tween_property(ghost, "position", dest - ghost.size*.5, SUMMON_RISE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(ghost, "scale", Vector2.ONE*.60, SUMMON_RISE)
-	ghost.create_tween().tween_interval(delay + SUMMON_RISE + SUMMON_HOLD).finished.connect(func():
+	tw.tween_property(ghost, "scale", Vector2.ONE*SUMMON_SCALE_END, SUMMON_RISE)
+	after(delay + SUMMON_RISE + SUMMON_HOLD*.7, func():
+		if not is_instance_valid(ghost): return
 		var out := ghost.create_tween()
-		out.tween_property(ghost, "scale", Vector2.ONE*.52, .18)
+		out.tween_property(ghost, "scale", Vector2.ONE*SUMMON_SCALE*.8, .20)
 		out.parallel().tween_property(ghost, "modulate:a", 0., .28)
 		out.tween_callback(ghost.queue_free)
 	)
@@ -332,41 +337,111 @@ func summon(card: CardInstance, dest: Vector2, delay := 0.) -> float:
 	burst(dest, color, 84., 12, delay + SUMMON_RISE*.85)
 	return delay + SUMMON_RISE + SUMMON_HOLD*.6
 
-## Легендарный призыв: золотая вспышка, лучи, задержка ~2.7 с.
+## Легендарный призыв: рунный круг, лучи, подъём карты, удар о стол
+## с тряской экрана и ударной волной. Полная длительность 2.7 с.
 func legendary_summon(card: CardInstance, dest: Vector2, delay := 0.) -> float:
 	var gold := Color("ffd24a")
-	after(delay, _set_dim.bind(.48, .30))
-	after(delay + LEGENDARY_TOTAL - .55, _set_dim.bind(0., .55))
-	after(delay + .06, _legendary_flash.bind(dest, gold))
-	after(delay + .34, _legendary_rays.bind(dest, gold))
-	particles(dest, gold, 34, delay + .30, {"shape": "ember", "speed": 430.,
-		"life": 1.25, "gravity": -50., "lift": 70., "size": 6., "spread": 120.})
-	particles(dest, Color("fff3c2"), 20, delay + .55, {"shape": "spark", "speed": 260.,
-		"life": .85, "gravity": -20., "lift": 30., "width": 2.4, "spread": 90.})
+	after(delay, _set_dim.bind(.55, .30))
+	after(delay + LEGENDARY_TOTAL - .60, _set_dim.bind(0., .60))
+	# 1. Вспышка на старте и вращающийся рунный круг под будущим существом.
+	after(delay + .04, _legendary_flash.bind(dest, Color("fff0b8"), 1.10))
+	after(delay + .10, _legendary_rune.bind(dest, gold))
+	# 2. Веер лучей и восходящие искры.
+	after(delay + .16, _legendary_rays.bind(dest, gold))
+	particles(dest, gold, 34, delay + .22, {"shape": "ember", "speed": 430.,
+		"life": 1.35, "gravity": -50., "lift": 70., "size": 6., "spread": 110.})
+	particles(dest, Color("fff3c2"), 20, delay + .40, {"shape": "spark", "speed": 260.,
+		"life": .95, "gravity": -20., "lift": 30., "width": 2.4, "spread": 80.})
+	# 3. Сама карта поднимается снизу, крутясь, и «вбивается» в стол.
 	var ghost := _card_ghost(card)
 	if ghost == null: return delay + LEGENDARY_TOTAL
-	var start := Vector2(944, 1250)
+	var start := Vector2(944, 1300)
+	var rise := LEGENDARY_SLAM - .06
 	ghost.modulate.a = 0.
-	ghost.scale = Vector2.ONE * .30
+	ghost.scale = Vector2.ONE * SUMMON_SCALE
 	ghost.position = start - ghost.size*.5
 	ghost.z_index = 30
-	var rise := 1.15
 	var tw := ghost.create_tween().set_parallel(true)
-	tw.tween_property(ghost, "modulate:a", 1., .30)
-	tw.tween_property(ghost, "rotation", 0., rise).from(-.30)
-	tw.tween_property(ghost, "position", dest - ghost.size*.5, rise + .30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(ghost, "scale", Vector2.ONE*.64, rise + .30)
-	ghost.create_tween().tween_interval(delay + LEGENDARY_TOTAL - .78).finished.connect(func():
+	tw.tween_property(ghost, "modulate:a", 1., .26)
+	tw.tween_property(ghost, "rotation", 0., rise + .10).from(-.34)
+	tw.tween_property(ghost, "position", dest - ghost.size*.5, rise).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(ghost, "scale", Vector2.ONE*SUMMON_SCALE_END, rise)
+	# 4. Удар: волны, пыль, вспышка и тряска.
+	after(delay + LEGENDARY_SLAM, _legendary_slam.bind(dest, ghost))
+	after(delay + LEGENDARY_TOTAL - .42, func():
+		if not is_instance_valid(ghost): return
 		var out := ghost.create_tween()
-		out.tween_property(ghost, "scale", Vector2.ONE*.56, .20)
-		out.parallel().tween_property(ghost, "modulate:a", 0., .38)
+		out.tween_property(ghost, "scale", Vector2.ONE*SUMMON_SCALE*.7, .22)
+		out.parallel().tween_property(ghost, "modulate:a", 0., .32)
 		out.tween_callback(ghost.queue_free)
 	)
-	burst(dest, gold, 168., 30, delay + LEGENDARY_TOTAL - .70)
-	ring(dest, Color(gold, .9), 320., 1.25, delay + LEGENDARY_TOTAL - .85)
 	return delay + LEGENDARY_TOTAL - .55
 
-func _legendary_flash(point: Vector2, color: Color) -> void:
+var slam_count := 0
+
+func _legendary_slam(point: Vector2, ghost: Control) -> void:
+	slam_count += 1
+	slam.emit(11.)
+	if is_instance_valid(ghost):
+		var tw := ghost.create_tween()
+		tw.tween_property(ghost, "scale", ghost.scale*1.16, .07)
+		tw.tween_property(ghost, "scale", ghost.scale, .18)
+	burst(point, Color("ffd97a"), 250., 46, 0.)
+	ring(point, Color(1.,.87,.46,.95), 260., .55)
+	ring(point, Color(1.,.95,.76,.7), 430., .82, .09)
+	ring(point, Color(1.,.8,.35,.45), 640., 1.15, .18)
+	particles(point + Vector2(0, 58), Color("c9a36a"), 34, 0., {"shape": "spark", "speed": 820.,
+		"life": .78, "gravity": 620., "width": 2.4, "size": 4., "spread": 36.})
+	particles(point, Color("ffe07a"), 30, .02, {"shape": "ember", "speed": 420.,
+		"life": 1.15, "gravity": -40., "lift": 60., "size": 5., "spread": 30.})
+	_legendary_flash(point, Color("fff6d0"), .62)
+
+func _legendary_rune(point: Vector2, color: Color) -> void:
+	var rune := RuneRing.new()
+	add_child(rune)
+	rune.mode = "ring"
+	rune.position = point + Vector2(0, 30)
+	rune.radius = 142.
+	rune.color = color
+	rune.z_index = -60
+	rune.modulate.a = 0.
+	rune.scale = Vector2.ONE * .55
+	var tw := rune.create_tween().set_parallel(true)
+	tw.tween_property(rune, "modulate:a", 1., .28)
+	tw.tween_property(rune, "scale", Vector2.ONE*1.18, LEGENDARY_SLAM + .30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(rune, "modulate:a", 0., .60)
+	tw.chain().tween_callback(rune.queue_free)
+
+func _legendary_rays(point: Vector2, color: Color) -> void:
+	for i in range(3):
+		var ray := RuneRing.new()
+		add_child(ray)
+		ray.mode = "rays"
+		ray.position = point
+		ray.radius = 470. + 95.*float(i)
+		ray.rays = 9 + i*4
+		ray.spin = .18 + .09*float(i) * (-1. if i % 2 else 1.)
+		ray.color = color
+		ray.z_index = -70
+		ray.modulate.a = 0.
+		ray.rotation = .4*float(i)
+		var tw := ray.create_tween().set_parallel(true)
+		tw.tween_property(ray, "modulate:a", .55 - .11*float(i), .40 + .10*float(i))
+		tw.chain().tween_property(ray, "modulate:a", 0., .75)
+		tw.chain().tween_callback(ray.queue_free)
+
+# ============================================================================
+# СИГНАЛЫ
+# ============================================================================
+## Просьба подсветить поверхность стола — без жёсткой связи с таблицей.
+signal flash_requested()
+## Толчок экрана в момент удара легендарной карты о стол.
+signal slam(strength: float)
+
+func table_flash_signal() -> void:
+	flash_requested.emit()
+
+func _legendary_flash(point: Vector2, color: Color, span := 1.05) -> void:
 	var wave := ColorRect.new()
 	wave.mouse_filter = MOUSE_FILTER_IGNORE
 	wave.size = Vector2.ONE * 1320.
@@ -379,32 +454,10 @@ func _legendary_flash(point: Vector2, color: Color) -> void:
 	wave.material = mat
 	add_child(wave)
 	var tw := wave.create_tween()
-	tw.tween_property(mat, "shader_parameter/age", 1., 1.05)
+	tw.tween_property(mat, "shader_parameter/age", 1., span)
 	tw.tween_callback(wave.queue_free)
 	table_flash_signal()
 
-func _legendary_rays(point: Vector2, color: Color) -> void:
-	for i in range(3):
-		var beam := BattleArt.picture(self, _glow, Rect2(point - Vector2(70, 520), Vector2(140, 1040)))
-		beam.pivot_offset = beam.size*.5
-		beam.modulate = Color(color, 0.)
-		beam.rotation = -.42 + .42*float(i)
-		beam.z_index = -30
-		var tw := beam.create_tween()
-		tw.tween_interval(.10*float(i))
-		tw.tween_property(beam, "modulate:a", .52, .30)
-		tw.tween_property(beam, "modulate:a", 0., .75)
-		tw.tween_callback(beam.queue_free)
-
-## Просьба подсветить поверхность стола — без жёсткой связи с таблицей.
-signal flash_requested()
-
-func table_flash_signal() -> void:
-	flash_requested.emit()
-
-# ============================================================================
-# СМЕРТЬ И СГОРАНИЕ
-# ============================================================================
 ## Смерть существа: карта рассыпается и сгорает с частицами, ~1.1 с.
 func death(node: Control, pos: Vector2, delay: float) -> void:
 	delay = maxf(delay, _next_hit.get(pos, 0.))
@@ -426,33 +479,44 @@ func death(node: Control, pos: Vector2, delay: float) -> void:
 	tw.parallel().tween_property(node, "modulate", Color(.6,.42,.32,1.), .30).set_delay(.32)
 	tw.tween_callback(node.queue_free)
 
-## Сгорание карты при переборе руки: вспышка, пепел вверх, ~1 с.
+## Сгорание карты при переборе руки: карта тлеет с угла, три волны пламени,
+## дым и пепел вверх, вспышка. ~1 с.
 func burn(card: CardInstance, delay := 0., spot := BURN_SPOT) -> void:
 	var ghost := _card_ghost(card)
-	var place := spot
 	if ghost:
-		ghost.scale = Vector2.ONE * .34
-		ghost.position = place - ghost.size*.5
+		ghost.scale = Vector2.ONE * SUMMON_SCALE_END
+		ghost.position = spot - ghost.size*.5
 		ghost.z_index = 40
-		ghost.modulate = Color(1.4, 1., .7, 1.)
+		# Последовательность: вспыхнула → обуглилась → свернулась и погасла.
 		var tw := ghost.create_tween()
-		tw.tween_interval(.10)
-		tw.tween_property(ghost, "modulate:a", 0., .52)
-		tw.parallel().tween_property(ghost, "scale", Vector2.ONE*.24, .52)
-		tw.parallel().tween_property(ghost, "rotation", .18, .52)
+		tw.tween_property(ghost, "modulate", Color(1.65, .92, .48, 1.), .10)
+		tw.parallel().tween_property(ghost, "rotation", .06, .10)
+		tw.tween_property(ghost, "modulate", Color(.40, .26, .19, .95), .22)
+		tw.parallel().tween_property(ghost, "scale", Vector2(SUMMON_SCALE_END*.78, SUMMON_SCALE_END*1.08), .22)
+		tw.tween_property(ghost, "rotation", .20, .26)
+		tw.parallel().tween_property(ghost, "scale", Vector2(SUMMON_SCALE_END*.34, SUMMON_SCALE_END*.86), .26)
+		tw.parallel().tween_property(ghost, "modulate:a", 0., .26)
 		tw.tween_callback(ghost.queue_free)
-	var flash := BattleArt.picture(self, _glow, Rect2(place - Vector2(120,150), Vector2(240,300)))
+	var flash := BattleArt.picture(self, _glow, Rect2(spot - Vector2(120,150), Vector2(240,300)))
 	flash.modulate = Color(1., .58, .16, 0.)
 	flash.z_index = 50
 	var ftw := flash.create_tween()
 	ftw.tween_property(flash, "modulate:a", .95, .09)
 	ftw.tween_property(flash, "modulate:a", 0., .40)
 	ftw.tween_callback(flash.queue_free)
-	particles(place + Vector2(30, 40), Color("ff8c2a"), 18, delay, {"shape": "ember",
-		"speed": 280., "life": .55, "gravity": 240., "size": 5., "spread": 40.})
-	particles(place, ASH, 24, delay + .05, {"shape": "ash", "speed": 230.,
-		"life": 1., "gravity": -40., "lift": 170., "size": 8., "spread": 46., "sideways": 1.6})
-	burst(place, Color("ff7937"), 86., 14, delay)
+	# Три волны пламени снизу карты + дым и пепел.
+	for i in range(3):
+		particles(spot + Vector2(_random.randf_range(-26., 26.), 62.), Color("ff7a1f"), 12, delay + .06*float(i),
+			{"shape": "ember", "speed": 300., "life": .62, "gravity": 210., "size": 6., "spread": 26.})
+	particles(spot + Vector2(0, 20), Color("ffd06a"), 12, delay + .10, {"shape": "spark",
+		"speed": 240., "life": .48, "gravity": 260., "width": 2.2, "size": 3., "spread": 30.})
+	particles(spot, Color("3a2f2a"), 16, delay + .06, {"shape": "ash", "speed": 150.,
+		"life": 1.40, "gravity": -70., "lift": 210., "size": 11., "spread": 38., "sideways": 2.2})
+	particles(spot, ASH, 18, delay + .12, {"shape": "ash", "speed": 230.,
+		"life": 1., "gravity": -40., "lift": 170., "size": 7., "spread": 44., "sideways": 1.6})
+	burst(spot, Color("ff7937"), 96., 16, delay)
+	ring(spot, Color("ff9a3c", .6), 156., .55, delay + .04)
+	after(delay + .12, func(): FloatingText.spawn(self, "Сгорела", spot + Vector2(0, -168), Color("ffb26b"), 30))
 
 ## Атака: выпад в сторону цели и снаряд-росчерк, который летит до неё.
 ## Возвращает момент удара, чтобы число урона совпало с попаданием.
