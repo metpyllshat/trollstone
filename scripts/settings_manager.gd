@@ -23,6 +23,8 @@ var music_volume:  float = 0.8
 var sfx_volume:    float = 0.8
 var resolution_index: int = -1   # FIX: -1 = "ещё не определено, выберем автоматически"
 var fullscreen: bool = false
+## Полное заглушение всего звука (кнопка в настройках).
+var muted: bool = false
 
 signal settings_changed
 
@@ -65,8 +67,23 @@ func apply_all() -> void:
 	_apply_volume(BUS_MASTER, master_volume)
 	_apply_volume(BUS_MUSIC,  music_volume)
 	_apply_volume(BUS_SFX,    sfx_volume)
+	_apply_mute()
 	_apply_resolution()
 	settings_changed.emit()
+
+func _apply_mute() -> void:
+	for bus_name in [BUS_MASTER, BUS_MUSIC, BUS_SFX]:
+		var idx := AudioServer.get_bus_index(bus_name)
+		if idx != -1:
+			AudioServer.set_bus_mute(idx, muted)
+
+func set_muted(value: bool) -> void:
+	muted = value
+	_apply_mute()
+	save_settings()
+
+func toggle_muted() -> void:
+	set_muted(not muted)
 
 func _apply_volume(bus_name: String, value: float) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
@@ -120,6 +137,7 @@ func save_settings() -> void:
 	config.set_value("audio", "sfx_volume",      sfx_volume)
 	config.set_value("video", "resolution_index", resolution_index)
 	config.set_value("video", "fullscreen",       fullscreen)
+	config.set_value("audio", "muted",            muted)
 	var err := config.save(SETTINGS_PATH)
 	if err != OK:
 		push_warning("[Settings] Не удалось сохранить: %d" % err)
@@ -137,6 +155,7 @@ func load_settings() -> void:
 	sfx_volume       = config.get_value("audio", "sfx_volume",      sfx_volume)
 	resolution_index = config.get_value("video", "resolution_index", resolution_index)
 	fullscreen       = config.get_value("video", "fullscreen",       fullscreen)
+	muted            = config.get_value("audio", "muted",            muted)
 	print("[Settings] Загружено.")
 
 # ---------------------------------------------------------------------------

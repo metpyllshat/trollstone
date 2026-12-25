@@ -45,6 +45,7 @@ var _power_shown := false
 var _shake_tween: Tween
 
 func _ready() -> void:
+	AudioManager.set_context("battle")
 	_network = GameData.game_mode == "network"
 	_setup()
 	_build_overlay()
@@ -72,10 +73,21 @@ func _setup() -> void:
 	state = BattleSetup.create_game_state(first, second, 0, NetworkManager.match_seed if _network else -1)
 	_local = state.get_player(NetworkManager.local_player_id if _network else "player_1")
 	_enemy = state.get_opponent_of(_local.player_id)
-	_local.display_name = _local.hero.hero_name
-	_enemy.display_name = _enemy.hero.hero_name
+	_local.display_name = _nickname(NetworkManager.local_player_id if _network else "player_1",
+		_local.hero.hero_name)
+	_enemy.display_name = _nickname(NetworkManager.local_player_id if _network else "player_2",
+		_enemy.hero.hero_name)
 	turn_manager = TurnManager.new(state)
 	effect_queue = EffectQueue.new(state)
+
+## В бою показываем ник игрока, а герой остаётся подписью карт.
+func _nickname(player_id: String, fallback: String) -> String:
+	if _network:
+		var nick := NetworkManager.nickname_for(player_id)
+		return nick if not nick.is_empty() else fallback
+	if player_id == _local.player_id and not Profile.nickname.is_empty():
+		return Profile.nickname
+	return fallback
 
 func _hero(id: String) -> Dictionary:
 	for h in GameData.heroes:
@@ -496,6 +508,7 @@ func _on_turn_started(pid: String, turn: int) -> void:
 	_record("────  Ход %d  ·  %s  ────" % [turn, _owner(pid)])
 	_refresh_all_ui()
 	_notify("Ваш ход" if mine else "Ход соперника",1.25)
+	if turn > 1: AudioManager.play_sfx("end_turn", -5.)
 	if not mine and not _network: _run_bot_turn.call_deferred()
 
 func _on_draw(pid: String, card: CardInstance) -> void:
@@ -522,6 +535,7 @@ func _on_discard(pid: String, card: CardInstance, reason: String) -> void:
 	if reason in ["expired","hand_full"] and pid == _local.player_id:
 		# Перебор руки: карта вспыхивает справа внизу, пепел улетает вверх.
 		animator.burn(card, _impact_delay + .10)
+		AudioManager.play_sfx("burn", -3.)
 	else:
 		animator.burst(_center(node) if node else _center(hand), Color("ff7937"), 78., 15, _impact_delay)
 
@@ -541,8 +555,9 @@ func _on_played(pid: String, card: CardInstance, target) -> void:
 	_impact_delay = .23
 	if pid == _enemy.player_id:
 		_notify("Соперник разыграл " + title, 1.1)
-		# Крупная копия карты по центру экрана. Не модалка, показ идёт очередью.
+		# Крупная копия карты у правого края. Не модалка, показ идёт очередью.
 		enemy_card_popup.enqueue(card, hidden)
+	AudioManager.play_card(card.data.id)
 
 func _on_spell(pid: String, card: CardInstance, target) -> void:
 	var secret: bool = card.data.is_secret
@@ -590,11 +605,13 @@ func _on_power(pid: String, target) -> void:
 func _on_attack(attacker, defender) -> void:
 	_record("%s → %s" % [_name_of(attacker), _name_of(defender)])
 	_impact_delay = animator.attack_lunge(_node(attacker), _point(defender))
+	AudioManager.play_sfx("attack", -4.)
 
 func _on_damage(source, target, amount: int) -> void:
 	_record("  −%d  %s" % [amount,_name_of(target)])
 	var pos := _point(target)
 	var hit := animator.impact(pos, amount, false, _impact_delay, _shot_origin(source, pos))
+	AudioManager.play_sfx("damage", -4.)
 	if amount >= 6: animator.after(hit,table.flash)
 
 ## Откуда летит снаряд. У заклинаний с целью он уже запущен в _on_spell,
@@ -614,6 +631,7 @@ func _on_heal(source, target, amount: int) -> void:
 	var pos := _point(target)
 	var origin := Vector2.INF if source == null or source == target else _shot_origin(source, pos)
 	animator.impact(pos,amount,true,_impact_delay,origin)
+	AudioManager.play_sfx("heal", -5.)
 
 func _on_summon(pid: String, m: MinionInstance, _idx: int) -> void:
 	_record("%s · призыв «%s»" % [_owner(pid),m.data.card_name])
@@ -622,6 +640,7 @@ func _on_summon(pid: String, m: MinionInstance, _idx: int) -> void:
 	# Карта выезжает снизу по центру со свечением по редкости; легендарные
 	# получают отдельную анимацию с золотой вспышкой и лучами.
 	animator.summon(m, _point(m), _impact_delay)
+	AudioManager.play_sfx("legendary" if m.data.is_legendary() else "summon", -3.)
 
 func _on_death(pid: String, m: MinionInstance) -> void:
 	_record("  Погибает «%s»" % m.data.card_name)
@@ -632,6 +651,7 @@ func _on_death(pid: String, m: MinionInstance) -> void:
 	# Выпад продолжается в координатах ряда, пока фигурка исчезает.
 	if node: node.z_index = 400
 	animator.death(node,pos,_impact_delay+.06)
+	AudioManager.play_sfx("death", -2.)
 
 func _on_secret(pid: String, card: CardInstance) -> void:
 	var message := "Секрет  ·  " + card.data.card_name
@@ -667,7 +687,9 @@ func _on_ended(winner: String) -> void:
 	_finished = true
 	_cancel()
 	_refresh_all_ui()
-	var title := "Ничья" if state.is_draw else ("Победа" if winner == _local.player_id else "Поражение")
+	var result := "draw" if state.is_draw else ("win" if winner == _local.player_id else "loss")
+	Profile.record_match(String(_local.hero.hero_id), result)
+	var title: String = {"draw": "Ничья", "win": "Победа"}.get(result, "Поражение")
 	_record(title)
 	await get_tree().create_timer(maxf(.87, maxf(_impact_delay, animator.last_impact) + .55)).timeout
 	var overlay := ColorRect.new()

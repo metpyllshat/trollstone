@@ -27,6 +27,8 @@ Settings="*uid://c78yra7mex4qw"
 BattleEvents="*uid://c34c3rpup4i8f"
 CardDB="*uid://djf3soy0pefnk"
 NetworkManager="*res://scripts/network/network_manager.gd"
+AudioManager="*res://scripts/audio_manager.gd"
+Profile="*res://scripts/profile.gd"
 
 [display]
 

@@ -44,6 +44,7 @@ var font_franklin: FontFile = null
 var _glow_shader:  Shader   = null
 
 func _ready():
+	AudioManager.set_context("menu")
 	_load_fonts()
 	_build_ui()
 	_populate_heroes()

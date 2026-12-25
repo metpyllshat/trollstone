@@ -9,6 +9,7 @@
 #   tools/check.sh logic      # только логические тесты
 #   tools/check.sh ui         # UI-тесты боя (сцены, клики, ввод)
 #   tools/check.sh fx         # проверка анимаций, снарядов и попапов
+#   tools/check.sh media      # звук, заглушки карт, профиль и порядок экранов
 #
 # Движок берётся по порядку:
 #   1. $GODOT_BIN
@@ -118,6 +119,19 @@ check_ui() {
 	grep -E "BATTLE INPUT" "$log"
 }
 
+check_media() {
+	local log="$LOG_DIR/media.log"
+	log "Звук/профиль/экраны: scenes/test_meta.tscn ..."
+	"$BIN" --headless --path "$ROOT" --scene res://scenes/test_meta.tscn > "$log" 2>&1
+	local code=$?
+	if [ $code -ne 0 ] || ! grep -q "META TESTS PASSED" "$log"; then
+		fail "звук/профиль: код $code"
+		grep -nE "ERROR|SCRIPT ERROR|META TESTS" "$log" | head -40
+		return 1
+	fi
+	grep -E "META TESTS" "$log"
+}
+
 [ -d "$ROOT/.git" ] || { fail "запускать из репозитория проекта"; exit 1; }
 mkdir -p "$LOG_DIR"
 resolve_engine || exit 2
@@ -129,8 +143,9 @@ case "$MODE" in
 	logic)  check_logic  || status=1 ;;
 	ui)     check_ui     || status=1 ;;
 	fx)     check_fx     || status=1 ;;
-	all)    check_import || status=1; check_logic || status=1; check_ui || status=1; check_fx || status=1 ;;
-	*) fail "неизвестный режим: $MODE (import|logic|ui|fx|all)"; exit 1 ;;
+	media)  check_media  || status=1 ;;
+	all)    check_import || status=1; check_logic || status=1; check_ui || status=1; check_fx || status=1; check_media || status=1 ;;
+	*) fail "неизвестный режим: $MODE (import|logic|ui|fx|media|all)"; exit 1 ;;
 esac
 
 if [ $status -eq 0 ]; then

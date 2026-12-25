@@ -8,6 +8,7 @@ const PATH_LOGO = "res://assets/ui/logo.png"
 const PATH_BTN_SINGLE = "res://assets/ui/buttons/btn_singleplayer_normal.png"
 const PATH_BTN_MULTI = "res://assets/ui/buttons/btn_multiplayer_normal.png"
 const PATH_BTN_SETTINGS = "res://assets/ui/buttons/btn_settings_normal.png"
+const PATH_BTN_PROFILE = "res://assets/ui/buttons/btn_settings_normal.png"
 const PATH_BTN_EXIT = "res://assets/ui/buttons/btn_exit_normal.png"
 
 # Опционально: путь к курсору. Если файла нет — будет использован системный.
@@ -22,6 +23,8 @@ const COLOR_TEXT_DIM = Color(0.7, 0.8, 0.6, 0.6)
 const BUTTON_TEXT_LEFT_PADDING = 90
 
 var popup_dialog: AcceptDialog
+var profile_badge: Label
+var nickname_overlay: Control
 
 # Шейдер свечения для кнопок — УЛУЧШЕННЫЙ "ядовитый неон"
 var glow_shader = Shader.new()
@@ -77,10 +80,14 @@ void fragment() {
 """
 
 func _ready():
+	AudioManager.set_context("menu")
 	glow_shader.code = shader_code
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_setup_cursor()
 	_build_ui()
+	_refresh_profile_badge()
+	if Profile.needs_setup():
+		_ask_nickname()
 
 
 # ---------------------------------------------------------------------------
@@ -158,6 +165,12 @@ func _build_ui():
 	btn_multi.pressed.connect(_on_multiplayer_pressed)
 	vbox.add_child(btn_multi)
 	
+	var btn_profile = _create_image_button(
+		PATH_BTN_PROFILE, "ПРОФИЛЬ", "Ник и статистика"
+	)
+	btn_profile.pressed.connect(_on_profile_pressed)
+	vbox.add_child(btn_profile)
+
 	var btn_settings = _create_image_button(
 		PATH_BTN_SETTINGS, "НАСТРОЙКИ", "Параметры игры"
 	)
@@ -384,6 +397,106 @@ func _animate_glow(btn: TextureButton, value: float):
 	tween.tween_property(btn.material, "shader_parameter/glow_intensity", value, 0.25)
 
 
+## Ник и общая статистика в правом верхнем углу меню.
+func _refresh_profile_badge() -> void:
+	if profile_badge == null:
+		profile_badge = Label.new()
+		profile_badge.anchor_left = 1.0
+		profile_badge.anchor_right = 1.0
+		profile_badge.offset_left = -420
+		profile_badge.offset_right = -30
+		profile_badge.offset_top = 22
+		profile_badge.offset_bottom = 70
+		profile_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		profile_badge.add_theme_font_size_override("font_size", 17)
+		profile_badge.add_theme_color_override("font_color", COLOR_TOXIC_GREEN)
+		profile_badge.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		profile_badge.add_theme_constant_override("shadow_offset_x", 2)
+		profile_badge.add_theme_constant_override("shadow_offset_y", 2)
+		profile_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(profile_badge)
+	var name_text := Profile.nickname if not Profile.nickname.is_empty() else "гость"
+	profile_badge.text = "ИГРОК: %s   ·   %dW / %dL   ·   %d%%" % [
+		name_text, Profile.wins, Profile.losses, int(round(Profile.winrate() * 100.0))]
+
+## Первый запуск: спрашиваем ник, пока его нет.
+func _ask_nickname() -> void:
+	if nickname_overlay != null:
+		return
+	nickname_overlay = ColorRect.new()
+	nickname_overlay.color = Color(0, 0, 0, 0.72)
+	nickname_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(nickname_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	nickname_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#191420f2")
+	style.border_color = COLOR_TOXIC_GREEN
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(16)
+	style.content_margin_left = 32
+	style.content_margin_right = 32
+	style.content_margin_top = 24
+	style.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size = Vector2(460, 0)
+	center.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+
+	var title := Label.new()
+	title.text = "КАК ВАС ЗОВУТ?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", COLOR_TOXIC_GREEN)
+	box.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "Ник виден в комнате и в бою. Можно поменять позже в профиле."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.add_theme_color_override("font_color", COLOR_TEXT_DIM)
+	box.add_child(hint)
+
+	var edit := LineEdit.new()
+	edit.placeholder_text = "Например, Токсичный Тролль"
+	edit.max_length = 20
+	edit.custom_minimum_size.y = 44
+	edit.add_theme_font_size_override("font_size", 19)
+	box.add_child(edit)
+
+	var save := Button.new()
+	save.text = "СОХРАНИТЬ"
+	save.custom_minimum_size.y = 48
+	save.add_theme_font_size_override("font_size", 19)
+	save.add_theme_color_override("font_color", COLOR_TOXIC_GREEN)
+	save.pressed.connect(func():
+		Profile.set_nickname(edit.text)
+		_refresh_profile_badge()
+		nickname_overlay.queue_free()
+		nickname_overlay = null)
+	box.add_child(save)
+
+	var skip := Button.new()
+	skip.text = "Позже"
+	skip.flat = true
+	skip.add_theme_font_size_override("font_size", 15)
+	skip.add_theme_color_override("font_color", COLOR_TEXT_DIM)
+	skip.pressed.connect(func():
+		nickname_overlay.queue_free()
+		nickname_overlay = null)
+	box.add_child(skip)
+
+	edit.text_submitted.connect(func(_t): save.pressed.emit())
+	edit.grab_focus.call_deferred()
+
 func _add_bottom_bar():
 	var bottom_panel := Control.new()
 	bottom_panel.anchor_left = 0.0
@@ -517,8 +630,12 @@ func _on_singleplayer_pressed():
 	get_tree().change_scene_to_file("res://scenes/hero_select.tscn")
 
 func _on_multiplayer_pressed():
+	# Порядок: выбор героя → лобби. В комнате героя уже не меняют.
 	GameData.game_mode = "network"
-	get_tree().change_scene_to_file("res://scenes/multiplayer_lobby.tscn")
+	get_tree().change_scene_to_file("res://scenes/hero_select.tscn")
+
+func _on_profile_pressed():
+	get_tree().change_scene_to_file("res://scenes/profile.tscn")
 
 func _on_settings_pressed():
 	get_tree().change_scene_to_file("res://scenes/settings_menu.tscn")

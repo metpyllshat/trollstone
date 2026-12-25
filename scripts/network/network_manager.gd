@@ -1,10 +1,13 @@
-﻿# =============================================================================
+# =============================================================================
 # network_manager.gd — ENet host/join и согласование LAN-комнаты
+# Герой выбирается ДО лобби (в меню выбора героя), здесь только ник,
+# готовность и явный старт матча хостом.
 # =============================================================================
 extends Node
 
 signal status_changed(message: String)
-signal lobby_updated(host_hero_id: String, guest_hero_id: String)
+signal lobby_updated(host_hero_id: String, guest_hero_id: String)      # совместимость
+signal lobby_state_changed(state: Dictionary)                          # новый список комнаты
 signal match_ready(host_hero: Dictionary, guest_hero: Dictionary, seed_value: int)
 signal action_requested(actor_id: String, action: Dictionary)
 signal action_received(actor_id: String, action: Dictionary)
@@ -16,6 +19,11 @@ var local_player_id := "player_1"
 var local_hero_id := ""
 var host_hero_id := ""
 var guest_hero_id := ""
+var local_nickname := ""
+var host_nickname := ""
+var guest_nickname := ""
+var host_ready := false
+var guest_ready := false
 var match_seed := 0
 var action_sequence := 0
 var last_received_sequence := 0
@@ -29,7 +37,10 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
-func host_game(hero_id: String, port: int = DEFAULT_PORT) -> Error:
+# ---------------------------------------------------------------------------
+# КОМНАТА
+# ---------------------------------------------------------------------------
+func host_game(hero_id: String, port: int = DEFAULT_PORT, nickname := "") -> Error:
 	close_room()
 	peer = ENetMultiplayerPeer.new()
 	var result := peer.create_server(port, 2)
@@ -40,13 +51,18 @@ func host_game(hero_id: String, port: int = DEFAULT_PORT) -> Error:
 	server_hosting = true
 	local_player_id = "player_1"
 	_reset_action_stream()
-	local_hero_id = hero_id
+	_apply_local_profile(hero_id, nickname)
 	host_hero_id = hero_id
+	host_nickname = local_nickname
+	host_ready = false
 	guest_hero_id = ""
+	guest_nickname = ""
+	guest_ready = false
 	status_changed.emit("Комната создана. Ожидаем подключение по порту %d" % port)
+	_emit_lobby_state()
 	return OK
 
-func join_game(address: String, hero_id: String, port: int = DEFAULT_PORT) -> Error:
+func join_game(address: String, hero_id: String, port: int = DEFAULT_PORT, nickname := "") -> Error:
 	close_room()
 	peer = ENetMultiplayerPeer.new()
 	var result := peer.create_client(address.strip_edges(), port)
@@ -57,9 +73,18 @@ func join_game(address: String, hero_id: String, port: int = DEFAULT_PORT) -> Er
 	server_hosting = false
 	local_player_id = "player_2"
 	_reset_action_stream()
-	local_hero_id = hero_id
+	_apply_local_profile(hero_id, nickname)
+	host_ready = false
+	guest_ready = false
 	status_changed.emit("Подключаемся к %s:%d…" % [address, port])
+	_emit_lobby_state()
 	return OK
+
+func _apply_local_profile(hero_id: String, nickname: String) -> void:
+	local_hero_id = hero_id
+	local_nickname = nickname.strip_edges()
+	if local_nickname.is_empty():
+		local_nickname = Profile.nickname if not Profile.nickname.is_empty() else "Игрок"
 
 func close_room() -> void:
 	if multiplayer.multiplayer_peer != null:
@@ -70,6 +95,10 @@ func close_room() -> void:
 	local_player_id = "player_1"
 	host_hero_id = ""
 	guest_hero_id = ""
+	host_nickname = ""
+	guest_nickname = ""
+	host_ready = false
+	guest_ready = false
 	GameData.game_mode = "bot"
 	GameData.network_hero = {}
 	_reset_action_stream()
@@ -80,22 +109,84 @@ func _reset_action_stream() -> void:
 	battle_registered = false
 	pending_remote_actions.clear()
 
+# ---------------------------------------------------------------------------
+# СОСТОЯНИЕ КОМНАТЫ
+# ---------------------------------------------------------------------------
+func lobby_state() -> Dictionary:
+	return {
+		"host_nickname": host_nickname,
+		"guest_nickname": guest_nickname,
+		"host_hero": host_hero_id,
+		"guest_hero": guest_hero_id,
+		"host_ready": host_ready,
+		"guest_ready": guest_ready,
+		"connected": not guest_hero_id.is_empty() or not guest_nickname.is_empty(),
+		"hosting": server_hosting,
+		"local_id": local_player_id,
+	}
+
+func _emit_lobby_state() -> void:
+	lobby_state_changed.emit(lobby_state())
+	lobby_updated.emit(host_hero_id, guest_hero_id)
+
+## Готовность можно менять только до старта матча.
+func set_ready(value: bool) -> void:
+	if server_hosting:
+		host_ready = value
+		_broadcast_state.rpc(lobby_state())
+		_emit_lobby_state()
+	else:
+		guest_ready = value
+		if multiplayer.multiplayer_peer == null:
+			_emit_lobby_state()
+			return
+		_request_ready.rpc_id(1, value)
+		_emit_lobby_state()
+
+func can_start() -> bool:
+	if not server_hosting:
+		return false
+	var guest_present := not guest_hero_id.is_empty() or not guest_nickname.is_empty()
+	return guest_present and host_ready and guest_ready
+
+func start_match() -> void:
+	if not can_start():
+		status_changed.emit("Нужно дождаться второго игрока и готовности обоих.")
+		return
+	match_seed = int(Time.get_unix_time_from_system()) ^ randi()
+	_broadcast_lobby.rpc(host_hero_id, guest_hero_id)
+	_send_match_start.rpc(host_hero_id, guest_hero_id, match_seed)
+	_emit_match_ready(host_hero_id, guest_hero_id, match_seed)
+
+func nickname_for(player_id: String) -> String:
+	if player_id == "player_1":
+		return host_nickname
+	if player_id == "player_2":
+		return guest_nickname
+	return ""
+
+# ---------------------------------------------------------------------------
+# ПОДКЛЮЧЕНИЕ
+# ---------------------------------------------------------------------------
 func _on_peer_connected(_id: int) -> void:
 	if not server_hosting:
 		return
-	status_changed.emit("Игрок подключился. Согласуем героев…")
-	_broadcast_lobby.rpc(host_hero_id, guest_hero_id)
+	status_changed.emit("Игрок подключился. Ждём его ник и выбор героя…")
+	_broadcast_state.rpc(lobby_state())
 
 func _on_peer_disconnected(_id: int) -> void:
-	if server_hosting:
-		guest_hero_id = ""
-		status_changed.emit("Игрок отключился. Комната снова ожидает подключения.")
-		_broadcast_lobby.rpc(host_hero_id, guest_hero_id)
-		lobby_updated.emit(host_hero_id, guest_hero_id)
+	if not server_hosting:
+		return
+	guest_hero_id = ""
+	guest_nickname = ""
+	guest_ready = false
+	status_changed.emit("Игрок отключился. Комната снова ожидает подключения.")
+	_broadcast_state.rpc(lobby_state())
+	_emit_lobby_state()
 
 func _on_connected_to_server() -> void:
-	status_changed.emit("Подключено. Отправляем выбор героя…")
-	_submit_hero.rpc_id(1, local_hero_id)
+	status_changed.emit("Подключено. Отправляем профиль хосту…")
+	_submit_profile.rpc_id(1, local_nickname, local_hero_id)
 
 func _on_connection_failed() -> void:
 	status_changed.emit("Подключение не удалось. Проверьте IP, порт и доступ RadminVPN.")
@@ -105,27 +196,42 @@ func _on_server_disconnected() -> void:
 	close_room()
 
 @rpc("any_peer", "call_remote", "reliable")
-func _submit_hero(hero_id: String) -> void:
+func _submit_profile(nickname: String, hero_id: String) -> void:
 	if not server_hosting or multiplayer.get_remote_sender_id() == 1:
 		return
-	if not guest_hero_id.is_empty():
-		status_changed.emit("Герой гостя уже выбран. Перезапустите комнату, чтобы выбрать другого.")
-		return
 	if _find_hero(hero_id).is_empty():
+		status_changed.emit("Гость пришёл с неизвестным героем.")
 		return
+	var clean := nickname.strip_edges()
+	guest_nickname = clean if not clean.is_empty() else "Игрок 2"
 	guest_hero_id = hero_id
-	_broadcast_lobby.rpc(host_hero_id, guest_hero_id)
-	lobby_updated.emit(host_hero_id, guest_hero_id)
-	if not guest_hero_id.is_empty():
-		match_seed = int(Time.get_unix_time_from_system()) ^ randi()
-		_send_match_start.rpc(host_hero_id, guest_hero_id, match_seed)
-		_emit_match_ready(host_hero_id, guest_hero_id, match_seed)
+	guest_ready = false
+	_broadcast_state.rpc(lobby_state())
+	_emit_lobby_state()
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_ready(value: bool) -> void:
+	if not server_hosting:
+		return
+	guest_ready = value
+	_broadcast_state.rpc(lobby_state())
+	_emit_lobby_state()
+
+@rpc("authority", "call_remote", "reliable")
+func _broadcast_state(state: Dictionary) -> void:
+	host_nickname = String(state.get("host_nickname", host_nickname))
+	guest_nickname = String(state.get("guest_nickname", guest_nickname))
+	host_hero_id = String(state.get("host_hero", host_hero_id))
+	guest_hero_id = String(state.get("guest_hero", guest_hero_id))
+	host_ready = bool(state.get("host_ready", host_ready))
+	guest_ready = bool(state.get("guest_ready", guest_ready))
+	_emit_lobby_state()
 
 @rpc("authority", "call_remote", "reliable")
 func _broadcast_lobby(new_host_hero_id: String, new_guest_hero_id: String) -> void:
 	host_hero_id = new_host_hero_id
 	guest_hero_id = new_guest_hero_id
-	lobby_updated.emit(host_hero_id, guest_hero_id)
+	_emit_lobby_state()
 
 @rpc("authority", "call_remote", "reliable")
 func _send_match_start(new_host_hero_id: String, new_guest_hero_id: String, seed_value: int) -> void:
@@ -152,6 +258,9 @@ func _find_hero(hero_id: String) -> Dictionary:
 			return hero
 	return {}
 
+# ---------------------------------------------------------------------------
+# КОМАНДЫ БОЯ
+# ---------------------------------------------------------------------------
 func dispatch_action(action: Dictionary) -> void:
 	if server_hosting:
 		action_requested.emit("player_1", action)

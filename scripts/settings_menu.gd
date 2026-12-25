@@ -38,6 +38,7 @@ var label_sfx_val:    Label
 
 var option_resolution: OptionButton
 var check_fullscreen:  CheckBox
+var check_mute:        CheckBox
 
 var _glow_shader: Shader = null
 
@@ -45,6 +46,7 @@ var _glow_shader: Shader = null
 # LIFECYCLE
 # ---------------------------------------------------------------------------
 func _ready() -> void:
+	AudioManager.set_context("menu")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_sync_from_settings()
@@ -192,6 +194,19 @@ func _build_content_panel() -> void:
 	label_sfx_val = sfx_result[1]
 	slider_sfx.value_changed.connect(_on_sfx_changed)
 
+	# Полное заглушение
+	_add_setting_label(audio_grid, "Выключить звук")
+	check_mute = CheckBox.new()
+	check_mute.text = "  Без звука"
+	check_mute.button_pressed = Settings.muted
+	check_mute.add_theme_font_size_override("font_size", 16)
+	check_mute.add_theme_color_override("font_color", COLOR_TEXT_LIGHT)
+	check_mute.toggled.connect(_on_mute_toggled)
+	audio_grid.add_child(check_mute)
+	var mute_spacer := Control.new()
+	mute_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	audio_grid.add_child(mute_spacer)
+
 	# Отступ между секциями
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 16)
@@ -312,6 +327,11 @@ func _on_sfx_changed(value: float) -> void:
 	Settings.sfx_volume = value
 	label_sfx_val.text = "%d%%" % int(value * 100)
 	Settings._apply_volume(Settings.BUS_SFX, value)
+
+func _on_mute_toggled(pressed: bool) -> void:
+	Settings.set_muted(pressed)
+	if AudioManager:
+		AudioManager.set_muted(pressed)
 
 func _on_resolution_selected(idx: int) -> void:
 	Settings.resolution_index = idx
